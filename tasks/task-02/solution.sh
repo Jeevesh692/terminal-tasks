@@ -7,38 +7,42 @@ IN_A="${IN_A:-/task/broker_a.csv}"
 IN_B="${IN_B:-/task/broker_b.csv}"
 OUT="${OUT:-/task/daily_pnl.csv}"
 
-# Temp folder for intermediate files, removed on exit even if the script fails.
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+# Python does the work: per-broker dedupe by trade_id, local time -> UTC date, exact decimal sums,
+# halves rounded away from zero, two decimals, sorted by date.
+python3 - "$IN_A" "$IN_B" "$OUT" <<'PY'
+import csv
+import sys
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 
-# to_utc_date: print the UTC date (YYYY-MM-DD) of a local "YYYY-MM-DD HH:MM" time in the given IANA timezone.
-to_utc_date() {
-    local ts="$1"
-    local tz="$2"
-    TZ=UTC date -d "TZ=\"$tz\" $ts" +%F
-}
+in_a, in_b, out = sys.argv[1:4]
+utc = ZoneInfo("UTC")
+totals = defaultdict(Decimal)
 
-# convert_file: read one broker CSV (skipping its header) and append one "utc_date,pnl" line per trade.
-convert_file() {
-    local file="$1"
-    local tz="$2"
-    local ts symbol pnl
-    while IFS=, read -r ts symbol pnl || [[ -n "$ts" ]]; do
-        if [[ -z "$ts" ]]; then
-            continue
-        fi
-        echo "$(to_utc_date "$ts" "$tz"),$pnl" >> "$TMP_DIR/utc_rows.csv"
-    done < <(tail -n +2 "$file" | tr -d '\r')
-}
+for path, tz_name in ((in_a, "America/New_York"), (in_b, "Europe/Berlin")):
+    zone = ZoneInfo(tz_name)
+    seen = set()
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.reader(f)
+        next(reader)  # skip the header
+        for row in reader:
+            if not row or not row[0].strip():
+                continue
+            trade_id, ts, _symbol, pnl = (cell.strip() for cell in row[:4])
+            if trade_id in seen:
+                continue
+            seen.add(trade_id)
+            local = datetime.strptime(ts, "%Y-%m-%d %H:%M").replace(tzinfo=zone)
+            day = local.astimezone(utc).date().isoformat()
+            totals[day] += Decimal(pnl)
 
-# Convert both brokers, each with its own timezone.
-: > "$TMP_DIR/utc_rows.csv"
-convert_file "$IN_A" America/New_York
-convert_file "$IN_B" Europe/Berlin
-
-# Sum P&L per UTC date with exactly two decimals, sorted by date, under the header.
-echo "date,pnl" > "$OUT"
-LC_ALL=C awk -F, '{ total[$1] += $2 } END { for (d in total) printf "%s,%.2f\n", d, total[d] }' "$TMP_DIR/utc_rows.csv" \
-    | LC_ALL=C sort >> "$OUT"
+with open(out, "w", encoding="utf-8", newline="\n") as f:
+    f.write("date,pnl\n")
+    for day in sorted(totals):
+        value = totals[day].quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        f.write(f"{day},{value}\n")
+PY
 
 exit 0

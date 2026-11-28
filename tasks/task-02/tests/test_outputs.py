@@ -65,3 +65,18 @@ def test_berlin_dst_day(output_lines, expected_lines):
 def test_matches_expected(output_lines, expected_lines):
     """Every row matches expected.csv exactly."""
     assert output_lines == expected_lines
+
+def test_duplicates_counted_once(output_lines, expected_lines):
+    """A trade_id that appears twice is counted once (2025-03-07 and 2025-03-31)."""
+    for day in ("2025-03-07", "2025-03-31"):
+        expected_row = row_for(expected_lines, day)
+        assert expected_row is not None, day
+        assert row_for(output_lines, day) == expected_row, day
+
+
+def test_half_cents_round_away_from_zero(output_lines, expected_lines):
+    """Totals ending in half a cent round away from zero (2025-03-27, 2025-03-28, 2025-04-01)."""
+    for day in ("2025-03-27", "2025-03-28", "2025-04-01"):
+        expected_row = row_for(expected_lines, day)
+        assert expected_row is not None, day
+        assert row_for(output_lines, day) == expected_row, day
