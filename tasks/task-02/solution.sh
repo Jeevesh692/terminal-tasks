@@ -7,18 +7,18 @@ IN_A="${IN_A:-/task/broker_a.csv}"
 IN_B="${IN_B:-/task/broker_b.csv}"
 OUT="${OUT:-/task/daily_pnl.csv}"
 
-# Python does the work: per-broker dedupe by trade_id, local time -> UTC date, exact decimal sums,
-# halves rounded away from zero, two decimals, sorted by date.
+# Python does the work: per-broker dedupe by trade_id, local time -> New York time -> forex trading date
+# (17:00 New York close), exact decimal sums, halves rounded away from zero, two decimals, sorted by date.
 python3 - "$IN_A" "$IN_B" "$OUT" <<'PY'
 import csv
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 in_a, in_b, out = sys.argv[1:4]
-utc = ZoneInfo("UTC")
+new_york = ZoneInfo("America/New_York")
 totals = defaultdict(Decimal)
 
 for path, tz_name in ((in_a, "America/New_York"), (in_b, "Europe/Berlin")):
@@ -35,8 +35,9 @@ for path, tz_name in ((in_a, "America/New_York"), (in_b, "Europe/Berlin")):
                 continue
             seen.add(trade_id)
             local = datetime.strptime(ts, "%Y-%m-%d %H:%M").replace(tzinfo=zone)
-            day = local.astimezone(utc).date().isoformat()
-            totals[day] += Decimal(pnl)
+            ny = local.astimezone(new_york)
+            trading_date = ny.date() + timedelta(days=1) if ny.hour >= 17 else ny.date()
+            totals[trading_date.isoformat()] += Decimal(pnl)
 
 with open(out, "w", encoding="utf-8", newline="\n") as f:
     f.write("date,pnl\n")
