@@ -52,4 +52,6 @@ Checked before committing:
 | only `report.py` patched + sort fixed | 5/7 pass |
 | only the mutable default fixed | 4/7 pass |
 
-Claude Code runs on task-03 still to do.
+Agent runs: one fresh session each for Opus, Sonnet and Haiku, given only the task folder and the instruction. All three found both bugs and passed 7/7, in 9 to 27 seconds. Haiku took 14 tool calls, the other two 3 or 4. None of them tried the `report.py` shortcut. All three also passed task-01 (7/7).
+
+So task-03 isn't hard either. Textbook bugs get recognised on sight. The next version needs a bug that only shows up from the data: something like a rolling window that's off by one bar, or a cost charged once per trade instead of per lot, where the code looks fine and you have to work out the right number by hand to see it's wrong.
