@@ -1,0 +1,16 @@
+# Runs every task through run_task.sh on each push: untouched must fail, oracle must pass.
+name: tasks
+
+on: [push, pull_request]
+
+jobs:
+  run-task:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [task-01, task-02, task-03]
+    steps:
+      - uses: actions/checkout@v4
+      - name: run_task.sh ${{ matrix.task }}
+        run: scripts/run_task.sh ${{ matrix.task }}

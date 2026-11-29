@@ -1,5 +1,7 @@
 # terminal-tasks
 
+![tasks](https://github.com/Jeevesh692/terminal-tasks/actions/workflows/tasks.yml/badge.svg)
+
 Terminal tasks in the format AI coding agents are graded on. Each task gives an agent a Linux container and an instruction, and hidden pytest checks decide whether it succeeded.
 
 ## What's in a task
