@@ -46,8 +46,8 @@ if docker run --rm \
 else
   ORACLE="FAIL"
 fi
-# Summary: one line per check; exit 1 if either result was wrong.
 
+# Summary: one line per check; exit 1 if either result was wrong.
 STATUS=0
 if [[ "$UNTOUCHED" == "FAIL" ]]; then
   echo "untouched: FAIL (expected)"
@@ -60,5 +60,5 @@ if [[ "$ORACLE" == "PASS" ]]; then
 else
   echo "oracle: FAIL"
   STATUS=1
-exit "$STATUS"
 fi
+exit "$STATUS"
